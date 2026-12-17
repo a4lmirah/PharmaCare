@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kuis P3K - PharmaCare</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="navbar-holder"></div>
+
+  <main class="container fade-up">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;">
+      <h1>🎯 Kuis P3K Singkat</h1>
+      <span class="badge num" id="bestScoreBadge">Skor Terbaik: 0/5</span>
+    </div>
+    <p style="color:var(--muted);margin-bottom:1rem;">Jawab 5 soal acak seputar pertolongan pertama dan keselamatan obat.</p>
+
+    <div id="quizArea" class="info-section"></div>
+  </main>
+
+  <footer class="site-footer no-print">
+    PharmaCare — Belajar P3K dengan cara menyenangkan.
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script>
+    renderNavbar("quiz");
+
+    let questions = [];
+    let current = 0;
+    let score = 0;
+    let answered = false;
+
+    function updateBestBadge() {
+      const best = SafeStore.get("pc_quiz_best", 0);
+      document.getElementById("bestScoreBadge").textContent = `Skor Terbaik: ${best}/5`;
+    }
+
+    function startQuiz() {
+      questions = [...QUIZ_QUESTIONS].sort(() => Math.random() - 0.5).slice(0, 5);
+      current = 0;
+      score = 0;
+      updateBestBadge();
+      showQuestion();
+    }
+
+    function showQuestion() {
+      answered = false;
+      const q = questions[current];
+      document.getElementById("quizArea").innerHTML = `
+        <p class="date-text" style="color:var(--muted);font-size:0.88rem;">Pertanyaan ${current + 1} dari ${questions.length}</p>
+        <h3 style="margin:0.4rem 0 1rem;">${esc(q.tanya)}</h3>
+        <div style="display:flex;flex-direction:column;gap:0.6rem;" id="optionsList">
+          ${q.pilihan.map((opt, idx) => `
+            <button type="button" class="btn btn-outline" style="justify-content:flex-start;text-align:left;" onclick="answer(${idx}, this)">
+              ${esc(opt)}
+            </button>
+          `).join("")}
+        </div>
+        <div id="feedbackBox" style="margin-top:1rem;"></div>
+      `;
+    }
+
+    function answer(idx, btn) {
+      if (answered) return;
+      answered = true;
+      const q = questions[current];
+      const isRight = idx === q.benar;
+      if (isRight) score++;
+
+      document.querySelectorAll("#optionsList button").forEach((b, i) => {
+        b.disabled = true;
+        if (i === q.benar) b.className = "btn btn-primary";
+      });
+
+      document.getElementById("feedbackBox").innerHTML = `
+        <div class="alert ${isRight ? 'alert-success' : 'alert-error'}">
+          <span>${isRight ? '✅' : '❌'}</span>
+          <div>
+            <strong>${isRight ? 'Benar!' : 'Kurang tepat.'}</strong>
+            <p>${esc(q.penjelasan)}</p>
+          </div>
+        </div>
+        <button type="button" class="btn btn-secondary" onclick="nextStep()">
+          ${current < questions.length - 1 ? 'Pertanyaan Berikutnya →' : 'Lihat Hasil Akhir'}
+        </button>
+      `;
+    }
+
+    function nextStep() {
+      current++;
+      if (current < questions.length) showQuestion();
+      else showResult();
+    }
+
+    function showResult() {
+      const best = SafeStore.get("pc_quiz_best", 0);
+      if (score > best) SafeStore.set("pc_quiz_best", score);
+      updateBestBadge();
+
+      document.getElementById("quizArea").innerHTML = `
+        <div style="text-align:center;padding:1rem 0;">
+          <h2>Hasil Akhir Kuis</h2>
+          <div class="score-num" style="font-size:2.8rem;font-weight:700;color:var(--heading);margin:0.5rem 0;">${score} / ${questions.length}</div>
+          <p style="margin-bottom:1.25rem;">
+            ${score === 5 ? "Hebat! Pengetahuan P3K kamu sangat mantap!" : score >= 3 ? "Bagus! Terus pelajari panduan P3K agar makin siap membantu." : "Jangan menyerah! Yuk baca lagi halaman Panduan P3K."}
+          </p>
+          <div style="display:flex;gap:0.6rem;justify-content:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" onclick="startQuiz()">🔄 Main Lagi</button>
+            <a href="p3k.html" class="btn btn-outline">Baca Panduan P3K</a>
+          </div>
+        </div>
+      `;
+    }
+
+    startQuiz();
+  </script>
+</body>
+</html>

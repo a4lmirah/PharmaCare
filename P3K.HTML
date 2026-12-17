@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panduan P3K &amp; Kotak P3K - PharmaCare</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="navbar-holder"></div>
+
+  <main class="container fade-up">
+    <h1>🩹 Panduan P3K Dasar</h1>
+    <p style="color:var(--muted);margin-bottom:1rem;">Langkah pertolongan pertama ala PMR sebelum tenaga medis atau orang dewasa tiba.</p>
+
+    <div id="p3kGuides"></div>
+
+    <section class="info-section" style="margin-top:2rem;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;">
+        <h2>🧰 Checklist Isi Kotak P3K</h2>
+        <button type="button" class="btn btn-outline no-print" onclick="resetChecklist()">Reset Checklist</button>
+      </div>
+      <p style="font-size:0.9rem;color:var(--muted);margin:0.4rem 0 0.8rem;">Centang untuk mengecek kelengkapan kotak P3K di sekolah atau di rumah.</p>
+      <div id="p3kChecklist"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer no-print">
+    Disclaimer: Panduan P3K ini bersifat edukasi dan bukan pengganti pelatihan resmi atau tenaga medis.
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script>
+    renderNavbar("p3k");
+
+    document.getElementById("p3kGuides").innerHTML = P3K_GUIDES.map(g => `
+      <section class="info-section">
+        <h2>${esc(g.judul)}</h2>
+        <p style="color:var(--muted);margin:0.3rem 0 0.6rem;">${esc(g.ringkasan)}</p>
+        <h4>Langkah Pertolongan:</h4>
+        <ol>${g.langkah.map(l => `<li>${esc(l)}</li>`).join("")}</ol>
+        <div class="alert alert-error" style="margin-top:0.8rem;">
+          <span>⛔</span>
+          <div>
+            <strong>Hal yang TIDAK boleh dilakukan:</strong>
+            <ul style="padding-left:1.2rem;margin-top:0.3rem;">
+              ${g.larangan.map(x => `<li>${esc(x)}</li>`).join("")}
+            </ul>
+          </div>
+        </div>
+        <div class="alert alert-warning">
+          <span>📞</span>
+          <div><strong>Kapan memanggil bantuan:</strong> ${esc(g.darurat)}</div>
+        </div>
+        <p style="font-size:0.82rem;color:var(--muted);">Sumber: ${esc(g.sumber)}</p>
+      </section>
+    `).join("");
+
+    function renderChecklist() {
+      const checked = SafeStore.get("pc_p3k_check", []);
+      document.getElementById("p3kChecklist").innerHTML = KOTAK_P3K_ITEMS.map((item, idx) => {
+        const isDone = checked.includes(idx);
+        return `
+          <label class="checklist-item ${isDone ? 'checked' : ''}">
+            <input type="checkbox" ${isDone ? 'checked' : ''} onchange="toggleCheck(${idx})">
+            <span>${esc(item)}</span>
+          </label>
+        `;
+      }).join("");
+    }
+
+    function toggleCheck(idx) {
+      let checked = SafeStore.get("pc_p3k_check", []);
+      if (checked.includes(idx)) checked = checked.filter(i => i !== idx);
+      else checked.push(idx);
+      SafeStore.set("pc_p3k_check", checked);
+      renderChecklist();
+    }
+
+    function resetChecklist() {
+      SafeStore.set("pc_p3k_check", []);
+      renderChecklist();
+    }
+
+    renderChecklist();
+  </script>
+</body>
+</html>

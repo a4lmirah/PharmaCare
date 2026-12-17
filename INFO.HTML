@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Informasi Keluhan - PharmaCare</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="navbar-holder"></div>
+
+  <main class="container" id="infoContainer">
+    <!-- Diisi oleh JS -->
+  </main>
+
+  <footer class="site-footer no-print">
+    Disclaimer: Informasi di PharmaCare bersifat edukasi dan <strong>bukan pengganti konsultasi dokter</strong>.
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script>
+    renderNavbar("");
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("id");
+    const item = KELUHAN_DATA.find(k => k.id === id);
+    const box = document.getElementById("infoContainer");
+
+    if (!item) {
+      box.innerHTML = `
+        <div class="alert alert-error">
+          <div>
+            <strong>⚠️ Data keluhan tidak ditemukan</strong>
+            <p>Silakan kembali ke beranda untuk mencari keluhan lain.</p>
+            <a href="index.html" class="btn btn-primary" style="margin-top:0.5rem;">Kembali ke Beranda</a>
+          </div>
+        </div>
+      `;
+    } else {
+      document.title = `${item.nama} - PharmaCare`;
+      addRecentlyViewed(item.id);
+      const fav = isFavorite(item.id);
+
+      box.innerHTML = `
+        <div class="fade-up">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:0.75rem;">
+            <div>
+              <span class="badge">${esc(item.kategori)}</span>
+              <h1>${esc(item.nama)}</h1>
+              <p class="date-text" style="font-size:0.86rem;color:var(--muted);">Terakhir ditinjau: ${esc(item.ditinjau)}</p>
+            </div>
+            <div class="no-print" style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+              <button type="button" id="favBtn" class="btn ${fav ? 'btn-primary' : 'btn-outline'}">${fav ? '❤️ Tersimpan' : '🤍 Simpan Favorit'}</button>
+              <button type="button" class="btn btn-outline" onclick="window.print()">🖨️ Cetak</button>
+              <button type="button" id="copyBtn" class="btn btn-outline">🔗 Salin Tautan</button>
+            </div>
+          </div>
+
+          <div class="alert alert-warning">
+            <span>⚠️</span>
+            <div><strong>Pengingat Penting:</strong> Selalu minta izin <strong>orang tua atau petugas UKS</strong> sebelum minum obat apa pun. Informasi ini bukan pengganti pemeriksaan dokter.</div>
+          </div>
+
+          <section class="info-section">
+            <h3>Penjelasan Singkat</h3>
+            <p>${esc(item.info)}</p>
+          </section>
+
+          <section class="info-section">
+            <h3>Gejala Umum</h3>
+            <ul>${item.gejala.map(g => `<li>${esc(g)}</li>`).join("")}</ul>
+          </section>
+
+          <section class="info-section">
+            <h3>Penanganan Awal</h3>
+            <ol>${item.penanganan.map(p => `<li>${esc(p)}</li>`).join("")}</ol>
+          </section>
+
+          <section class="info-section">
+            <h3>Informasi Obat (Tanpa Dosis)</h3>
+            <p style="font-size:0.9rem;color:var(--muted);margin-bottom:0.6rem;">Untuk aturan pakai dan dosis yang aman, selalu baca kemasan obat atau tanyakan langsung kepada apoteker/dokter.</p>
+            <ul>
+              ${item.obat.map(o => `<li><strong>${esc(o.nama)}:</strong> ${esc(o.info)}</li>`).join("")}
+            </ul>
+          </section>
+
+          <section class="emergency-card">
+            <h3>🚨 Kapan Harus ke Dokter?</h3>
+            <ul style="padding-left:1.35rem;margin-top:0.5rem;">
+              ${item.waspada.map(w => `<li>${esc(w)}</li>`).join("")}
+            </ul>
+            <p style="margin-top:0.75rem;"><strong>Segera beritahu orang dewasa</strong> (orang tua, guru, atau petugas UKS) bila muncul tanda-tanda di atas.</p>
+            <div class="emergency-actions no-print">
+              <a href="tel:112" class="btn btn-primary">📞 Panggil Darurat 112</a>
+              <a href="tel:119" class="btn btn-secondary">🚑 Ambulans 119</a>
+            </div>
+          </section>
+
+          <section class="info-section">
+            <h3>Sumber Tepercaya</h3>
+            <ul>
+              ${item.sumber.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.nama)}</a></li>`).join("")}
+            </ul>
+          </section>
+        </div>
+      `;
+
+      document.getElementById("favBtn").addEventListener("click", function() {
+        const saved = toggleFavorite(item.id);
+        this.textContent = saved ? "❤️ Tersimpan" : "🤍 Simpan Favorit";
+        this.className = `btn ${saved ? "btn-primary" : "btn-outline"}`;
+      });
+
+      document.getElementById("copyBtn").addEventListener("click", function() {
+        const url = window.location.href;
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(url).then(() => {
+            this.textContent = "✅ Tautan Disalin";
+            setTimeout(() => this.textContent = "🔗 Salin Tautan", 2000);
+          });
+        } else {
+          alert("Salin tautan berikut: " + url);
+        }
+      });
+    }
+  </script>
+</body>
+</html>

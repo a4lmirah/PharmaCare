@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PharmaCare - Informasi Keluhan Ringan &amp; Katalog Obat Sekolah</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="home-body">
+  <a href="p3k.html" id="topP3kLink" class="home-top-link">Panduan P3K</a>
+  <div id="navbar-holder"></div>
+
+  <main id="homeView" class="home-wrapper fade-up">
+    <div id="homeLogo" class="home-logo"></div>
+    <h1 class="home-title">PharmaCare</h1>
+    <p class="home-subtitle">Cari informasi keluhan ringan &amp; obat untuk pelajar</p>
+
+    <div class="search-box">
+      <div class="search-input-wrap">
+        <input type="text" id="searchInput" class="search-input" placeholder="Ketik keluhan (mis: demam, mencret, biduran)..." autocomplete="off" aria-label="Cari keluhan atau sinonim">
+        <button type="button" id="searchBtn" class="search-btn">Cari</button>
+      </div>
+      <div id="dropdown" class="dropdown-list" role="listbox"></div>
+    </div>
+
+    <div class="chip-group" id="recommendChips"></div>
+  </main>
+
+  <main id="resultsView" class="container" style="display:none;">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:1rem;">
+      <h2 id="resultsTitle">Hasil Pencarian</h2>
+      <a href="index.html" class="btn btn-outline">← Kembali ke Beranda</a>
+    </div>
+
+    <div class="chip-group" id="categoryFilters" style="justify-content:flex-start;margin-bottom:1rem;"></div>
+    <div id="resultsContainer" class="grid-cards"></div>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script>
+    document.getElementById("homeLogo").innerHTML = LOGO_SVG;
+
+    const input = document.getElementById("searchInput");
+    const dropdown = document.getElementById("dropdown");
+    const homeView = document.getElementById("homeView");
+    const resultsView = document.getElementById("resultsView");
+    const resultsContainer = document.getElementById("resultsContainer");
+    const topP3kLink = document.getElementById("topP3kLink");
+    let activeIdx = -1;
+    let currentMatches = [];
+
+    // Rekomendasi pencarian (tombol nama keluhan)
+    const recList = ["Demam", "Batuk", "Sakit kepala", "Diare", "Luka jatuh (lecet)", "Mimisan", "Nyeri haid", "Alergi kulit"];
+    document.getElementById("recommendChips").innerHTML = recList.map(nama =>
+      `<button type="button" class="chip" onclick="runSearch('${esc(nama)}')">${esc(nama)}</button>`
+    ).join("");
+
+    // Render dropdown autocomplete / riwayat
+    function showDropdown() {
+      const q = input.value.trim();
+      activeIdx = -1;
+      if (!q) {
+        const hist = getSearchHistory();
+        if (!hist.length) { dropdown.classList.remove("open"); return; }
+        dropdown.innerHTML = `
+          <div class="dropdown-header">
+            <span>Riwayat Pencarian</span>
+            <button type="button" class="mini-btn" onclick="clearSearchHistory();showDropdown();">Hapus semua</button>
+          </div>
+          ${hist.map(h => `
+            <div class="dropdown-item" data-val="${esc(h)}">
+              <span>🕒 ${esc(h)}</span>
+              <button type="button" class="mini-btn" aria-label="Hapus riwayat" onclick="event.stopPropagation();removeSearchHistory('${esc(h)}');showDropdown();">✕</button>
+            </div>
+          `).join("")}
+        `;
+      } else {
+        const matches = searchKeluhan(q).slice(0, 6);
+        if (!matches.length) {
+          dropdown.innerHTML = `<div class="dropdown-item" style="color:var(--muted);">Tidak ada saran untuk "${esc(q)}"</div>`;
+        } else {
+          dropdown.innerHTML = matches.map(m => `
+            <div class="dropdown-item" data-val="${esc(m.nama)}">
+              <span>🔍 <strong>${esc(m.nama)}</strong> <small style="color:var(--muted);">(${esc(m.kategori)})</small></span>
+            </div>
+          `).join("");
+        }
+      }
+      dropdown.classList.add("open");
+      dropdown.querySelectorAll(".dropdown-item[data-val]").forEach(el => {
+        el.addEventListener("click", () => {
+          input.value = el.dataset.val;
+          runSearch(el.dataset.val);
+        });
+      });
+    }
+
+    input.addEventListener("focus", showDropdown);
+    input.addEventListener("input", showDropdown);
+    input.addEventListener("keydown", (e) => {
+      const items = dropdown.querySelectorAll(".dropdown-item[data-val]");
+      if (e.key === "ArrowDown" && items.length) {
+        e.preventDefault();
+        activeIdx = (activeIdx + 1) % items.length;
+        items.forEach((el, i) => el.classList.toggle("active", i === activeIdx));
+      } else if (e.key === "ArrowUp" && items.length) {
+        e.preventDefault();
+        activeIdx = (activeIdx - 1 + items.length) % items.length;
+        items.forEach((el, i) => el.classList.toggle("active", i === activeIdx));
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (activeIdx >= 0 && items[activeIdx]) {
+          runSearch(items[activeIdx].dataset.val);
+        } else {
+          runSearch(input.value);
+        }
+      } else if (e.key === "Escape") {
+        dropdown.classList.remove("open");
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".search-box")) dropdown.classList.remove("open");
+    });
+
+    document.getElementById("searchBtn").addEventListener("click", () => runSearch(input.value));
+
+    function runSearch(query) {
+      const q = query.trim();
+      dropdown.classList.remove("open");
+      if (q) addSearchHistory(q);
+      const matches = searchKeluhan(q);
+
+      if (q && matches.length === 1) {
+        window.location.href = `info.html?id=${encodeURIComponent(matches[0].id)}`;
+        return;
+      }
+      showResults(matches, q ? `Hasil untuk "${q}"` : "Semua Keluhan");
+    }
+
+    function showResults(list, titleText) {
+      currentMatches = list;
+      document.body.classList.remove("home-body");
+      homeView.style.display = "none";
+      topP3kLink.style.display = "none";
+      resultsView.style.display = "block";
+      renderNavbar(titleText === "Semua Keluhan" ? "all" : "home");
+      document.getElementById("resultsTitle").textContent = titleText;
+
+      const cats = ["Semua", ...new Set(KELUHAN_DATA.map(x => x.kategori))];
+      document.getElementById("categoryFilters").innerHTML = cats.map((c, i) =>
+        `<button type="button" class="chip ${i === 0 ? 'active' : ''}" onclick="filterCategory('${esc(c)}', this)">${esc(c)}</button>`
+      ).join("");
+
+      renderCards(list);
+    }
+
+    function filterCategory(cat, btn) {
+      document.querySelectorAll("#categoryFilters .chip").forEach(c => c.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      const filtered = cat === "Semua" ? currentMatches : currentMatches.filter(x => x.kategori === cat);
+      renderCards(filtered);
+    }
+
+    function renderCards(list) {
+      if (!list.length) {
+        resultsContainer.innerHTML = `
+          <div class="alert alert-warning" style="grid-column:1/-1;flex-direction:column;">
+            <strong>⚠️ Keluhan tidak ditemukan</strong>
+            <p>Coba kata kunci lain atau pilih salah satu keluhan di bawah ini:</p>
+            <div class="chip-group" style="justify-content:flex-start;">
+              ${KELUHAN_DATA.slice(0, 6).map(k => `<a class="chip" href="info.html?id=${k.id}">${esc(k.nama)}</a>`).join("")}
+            </div>
+          </div>
+        `;
+        return;
+      }
+      resultsContainer.innerHTML = list.map((k, idx) => `
+        <article class="card fade-up" style="animation-delay:${Math.min(idx * 0.04, 0.3)}s;">
+          <span class="badge">${esc(k.kategori)}</span>
+          <h3>${esc(k.nama)}</h3>
+          <p style="font-size:0.9rem;color:var(--muted);margin:0.4rem 0 0.8rem;">${esc(k.info)}</p>
+          <div style="display:flex;gap:0.5rem;align-items:center;">
+            <a href="info.html?id=${k.id}" class="btn btn-primary" style="flex:1;justify-content:center;">Lihat Info</a>
+            <button type="button" class="btn btn-outline" onclick="toggleCardFav('${k.id}', this)" title="Simpan ke Favorit">
+              ${isFavorite(k.id) ? "❤️" : "🤍"}
+            </button>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function toggleCardFav(id, btn) {
+      const saved = toggleFavorite(id);
+      btn.textContent = saved ? "❤️" : "🤍";
+    }
+
+    // Jika membuka index.html?all=1
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("all") === "1") {
+      showResults(KELUHAN_DATA, "Semua Keluhan");
+    }
+  </script>
+</body>
+</html>

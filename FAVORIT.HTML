@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Favorit &amp; Baru Dilihat - PharmaCare</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="navbar-holder"></div>
+
+  <main class="container fade-up">
+    <h1>❤️ Favorit &amp; Baru Dilihat</h1>
+
+    <section style="margin-top:1.5rem;">
+      <h2>Keluhan Favorit</h2>
+      <div id="favList" class="grid-cards"></div>
+    </section>
+
+    <section style="margin-top:2rem;">
+      <h2>Baru Dilihat (5 Terakhir)</h2>
+      <div id="recentList" class="grid-cards"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer no-print">
+    PharmaCare — Data favorit dan riwayat tersimpan hanya di perangkatmu.
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script>
+    renderNavbar("fav");
+
+    function renderMiniCards(ids, containerId, emptyMsg, isFavSection) {
+      const container = document.getElementById(containerId);
+      const items = ids.map(id => KELUHAN_DATA.find(k => k.id === id)).filter(Boolean);
+      if (!items.length) {
+        container.innerHTML = `<p style="color:var(--muted);grid-column:1/-1;">${emptyMsg}</p>`;
+        return;
+      }
+      container.innerHTML = items.map(k => `
+        <article class="card">
+          <span class="badge">${esc(k.kategori)}</span>
+          <h3>${esc(k.nama)}</h3>
+          <p style="font-size:0.88rem;color:var(--muted);margin:0.4rem 0 0.8rem;">${esc(k.info)}</p>
+          <div style="display:flex;gap:0.5rem;">
+            <a href="info.html?id=${k.id}" class="btn btn-primary" style="flex:1;justify-content:center;">Buka</a>
+            ${isFavSection ? `<button type="button" class="btn btn-outline" onclick="toggleFavorite('${k.id}');loadAll();">Hapus</button>` : ''}
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function loadAll() {
+      renderMiniCards(getFavorites(), "favList", "Belum ada keluhan favorit yang disimpan.", true);
+      renderMiniCards(SafeStore.get("pc_recent", []), "recentList", "Belum ada riwayat keluhan yang dibuka.", false);
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
